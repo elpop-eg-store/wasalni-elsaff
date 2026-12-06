@@ -610,7 +610,8 @@ async function drawRoute(){
   routeCasing = L.polyline(coords, { color:'#ffffff', weight:11, opacity:.95, lineCap:'round', lineJoin:'round' }).addTo(map);
   routeLine  = L.polyline(coords, { color:'#00B871', weight:6, opacity:1, lineCap:'round', lineJoin:'round' }).addTo(map);
   const bounds = L.latLngBounds(coords);
-  map.fitBounds(bounds, { padding:[70,110], paddingBottomRight:[70, 240], maxZoom:15 });
+  const sheetPx = document.getElementById('sheet').getBoundingClientRect().height || 420;
+  map.fitBounds(bounds, { paddingTopLeft:[46, 96], paddingBottomRight:[46, sheetPx + 28], maxZoom:15 });
   updateOptionsView();
 }
 
@@ -620,6 +621,7 @@ function showView(name){
   VIEWS.forEach(v => $('view-'+v).classList.toggle('hidden', v !== name));
   const hideNav = ['options','searching','sent'].includes(name);
   $('navBar').classList.toggle('collapsed', hideNav);
+  $('sheet').style.maxHeight = (name === 'options') ? '66dvh' : (name === 'searching' || name === 'sent') ? '58dvh' : '86dvh';
   if (name === 'search') setTimeout(()=>$('q').focus(), 120);
   if (name === 'home') {
     $('sheet').style.maxHeight = '86dvh';
