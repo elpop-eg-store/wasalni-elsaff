@@ -58,14 +58,14 @@ button{border:0; background:none; cursor:pointer}
 }
 .topbar > *{pointer-events:auto}
 .brand{
-  display:flex; align-items:center; gap:8px; background:rgba(255,255,255,.96);
+  flex:none; display:flex; align-items:center; gap:8px; background:rgba(255,255,255,.96);
   padding:7px 14px 7px 10px; border-radius:999px; box-shadow:var(--shadow); backdrop-filter:blur(8px);
 }
 .brand .mark{
   width:30px;height:30px;border-radius:9px;background:var(--ink);display:grid;place-items:center;flex:none;
 }
 .brand .mark svg{width:18px;height:18px}
-.brand b{font-size:15px; font-weight:800; letter-spacing:-.2px}
+.brand b{font-size:15px; font-weight:800; white-space:nowrap}
 .brand small{display:block; font-size:9px; color:var(--muted); font-weight:600; margin-top:-3px}
 .spacer{flex:1}
 .round-btn{
@@ -86,7 +86,7 @@ button{border:0; background:none; cursor:pointer}
 }
 .sheet.collapsed{transform:translateY(calc(100% + 20px)); opacity:0; pointer-events:none}
 .grabber{width:44px;height:5px;border-radius:99px;background:#E2E9E6;margin:0 auto 10px; flex:none}
-.sheet-body{overflow-y:auto; -webkit-overflow-scrolling:touch; flex:1; padding-bottom:2px}
+.sheet-body{overflow-y:auto; -webkit-overflow-scrolling:touch; flex:1; padding-bottom:78px}
 h2.t{font-size:19px;font-weight:800;margin:0 0 2px}
 p.s{font-size:12.5px;color:var(--muted);margin:0 0 14px;line-height:1.6}
 
@@ -142,7 +142,7 @@ label.lbl{display:block;font-size:11.5px;font-weight:800;color:var(--muted);marg
 .svc .ic{width:40px;height:40px;border-radius:13px;background:#fff;display:grid;place-items:center;margin:0 auto 8px; box-shadow:0 2px 6px rgba(10,20,16,.06)}
 .svc .ic svg{width:21px;height:21px;stroke:var(--ink)}
 .svc b{display:block; font-size:12.5px; font-weight:800}
-.svc small{display:block; font-size:10px; color:var(--muted); margin-top:1px}
+.svc small{display:block; font-size:10px; color:var(--muted); margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 
 /* ===== ride options ===== */
 .opt{
@@ -273,6 +273,14 @@ label.lbl{display:block;font-size:11.5px;font-weight:800;color:var(--muted);marg
     <section id="view-home">
       <h2 class="t" id="greet">رايح فين النهاردة؟</h2>
       <p class="s">توك توك، موتوسيكل، أو عربية ملاكي — من أي مكان في الصف لأي قرية.</p>
+      <div class="route-box" style="padding:11px 14px;margin-bottom:12px">
+        <div class="route-item from" style="align-items:center;margin:0">
+          <span class="bullet"></span>
+          <div class="tx"><small>هتنطلق من</small><b id="homeFrom">موقعك الحالي</b></div>
+          <button class="edit" onclick="useMyLocation(false)">GPS</button>
+          <button class="edit" onclick="openSearch('from')">تغيير</button>
+        </div>
+      </div>
       <div class="searchbar" onclick="openSearch('to')">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
         <span>اكتب وجهتك… أو اسم القرية</span>
@@ -623,6 +631,8 @@ function backTo(name){ closeModals(); showView(name || 'home'); }
 
 /* ---------- الرئيسية ---------- */
 function renderHome(){
+  const hf = document.getElementById('homeFrom');
+  if (hf) hf.textContent = S.from ? S.from.n : 'موقعك الحالي';
   const h = new Date().getHours();
   const g = h < 12 ? 'صباح الخير' : h < 18 ? 'نهارك سعيد' : 'مساء الخير';
   $('greet').textContent = user.name ? g + ' ' + user.name.split(' ')[0] + '، رايح فين؟' : 'رايح فين النهاردة؟';
@@ -631,10 +641,10 @@ function renderHome(){
   sc.innerHTML = '';
   const chips = [];
   chips.push({ t:'موقعي الحالي', ic:'◎', fn: useMyLocation });
-  chips.push({ t:'سوق الصف', ic:'◉', fn: () => { setDest(PLACES[0]); showView('options'); drawRoute(); } });
-  chips.push({ t:'مستشفى الصف', ic:'✚', fn: () => { setDest(PLACES[1]); showView('options'); drawRoute(); } });
-  chips.push({ t:'موقف الصف', ic:'▣', fn: () => { setDest(PLACES[2]); showView('options'); drawRoute(); } });
-  (recent || []).slice(0,2).forEach(r => chips.push({ t:r.n, ic:'↺', fn: () => { const p = PLACES.find(x=>x.n===r.n); if (p) { setDest(p); showView('options'); drawRoute(); } } }));
+  chips.push({ t:'سوق الصف', ic:'◉', fn: () => goTo(PLACES[0]) });
+  chips.push({ t:'مستشفى الصف', ic:'✚', fn: () => goTo(PLACES[1]) });
+  chips.push({ t:'موقف الصف', ic:'▣', fn: () => goTo(PLACES[2]) });
+  (recent || []).slice(0,2).forEach(r => chips.push({ t:r.n, ic:'↺', fn: () => { const p = PLACES.find(x=>x.n===r.n); if (p) goTo(p); } }));
   chips.forEach(c => {
     const b = document.createElement('button');
     b.className = 'chip'; b.innerHTML = '<span>' + c.ic + '</span> ' + c.t;
@@ -647,8 +657,15 @@ function renderHome(){
     ? items.map(r => rowHtml('↺', r.n, r.a || 'زيارة سابقة', '')).join('')
     : '<div style="font-size:12px;color:var(--muted);padding:10px 4px">لسه مفيش مشاوير. اطلب أول مشوار وهيظهر هنا.</div>';
   [...list.querySelectorAll('[data-n]')].forEach(el => {
-    el.onclick = () => { const p = PLACES.find(x=>x.n===el.dataset.n); if (p){ setDest(p); showView('options'); drawRoute(); } };
+    el.onclick = () => { const p = PLACES.find(x=>x.n===el.dataset.n); if (p) goTo(p); };
   });
+}
+
+function goTo(place){
+  if (!place) return;
+  setDest(place);
+  if (!S.from) { useMyLocation(true); return; }
+  showView('options'); drawRoute();
 }
 
 function rowHtml(ic, title, sub, meta){
@@ -711,6 +728,7 @@ function choosePlace(p){
   if (p.k === 'gps') { useMyLocation(true); return; }
   if (S.picking === 'from') { setMe(p, true); toast('نقطة الانطلاق: ' + p.n); }
   else { setDest(p); recent = [p, ...recent.filter(r => r.n !== p.n)].slice(0,6); store.set('recent', recent); }
+  if (S.to && !S.from) { useMyLocation(true); return; }
   if (S.from && S.to) { showView('options'); drawRoute(); }
   else { showView('home'); }
 }
@@ -736,7 +754,7 @@ function useMyLocation(thenOptions){
 
 /* ---------- شاشة الخيارات ---------- */
 function updateOptionsView(){
-  if (S.from) $('optFrom').textContent = S.from.n;
+  $('optFrom').textContent = S.from ? S.from.n : 'حدد مكان الانطلاق';
   if (S.to) $('optTo').textContent = S.to.n;
   $('optDist').textContent = S.km ? S.km.toFixed(1) + ' كم' : '—';
   $('optTime').textContent = S.mins ? minsText(S.mins) : '—';
@@ -765,6 +783,7 @@ function orderNumber(){
 }
 function requestRide(){
   if (!S.to) { toast('اختار وجهتك الأول'); openSearch('to'); return; }
+  if (!S.from) { toast('حدد مكان الانطلاق الأول'); openSearch('from'); return; }
   if (!user.name || !user.phone) { openAccount(true); return; }
   const v = VEHICLES.find(x => x.id === S.vehicle) || VEHICLES[1];
   const price = priceFor(v, S.km);
@@ -882,14 +901,13 @@ function submitDelivery(){
 /* ---------- بدء التشغيل ---------- */
 (function init(){
   if (user.name) $('acctDot').style.background = 'var(--brand)';
-  setMe(PLACES[0], false);          // نقطة انطلاق افتراضية: سوق الصف الحضاري
   renderHome();
   showView('home');
   window.addEventListener('online', () => toast('النت رجع تاني'));
   window.addEventListener('offline', () => toast('النت قطع — الخريطة ممكن متحدثش'));
   // لو دخل بموقع مباشر على مكان
   const hash = decodeURIComponent(location.hash.replace('#',''));
-  if (hash) { const p = PLACES.find(x => x.n === hash); if (p) { setDest(p); showView('options'); drawRoute(); } }
+  if (hash) { const p = PLACES.find(x => x.n === hash); if (p) goTo(p); }
 })();
 </script>
 </body>
