@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A1410">
+<title>وصّلني — مشاوير مركز الصف</title>
+<meta name="description" content="وصّلني: اطلب توك توك أو موتوسيكل أو عربية ملاكي في مركز الصف والقرى، على خريطة حقيقية بأسعار واضحة.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2300B871'/%3E%3Cpath d='M20 22h10v14a6 6 0 0 0 6 6h8' stroke='%230A1410' stroke-width='6' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='22' cy='22' r='4' fill='%230A1410'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{
+  --ink:#0A1410; --brand:#00B871; --brand-d:#009a5f; --brand-soft:#E6F8F0;
+  --bg:#F4F7F5; --card:#FFFFFF; --muted:#6B7C76; --line:#E6ECE9;
+  --danger:#E5484D; --amber:#F5A524; --shadow:0 12px 32px rgba(10,20,16,.14);
+  --sheet-r:26px;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  margin:0; font-family:'Cairo',system-ui,-apple-system,'Segoe UI',sans-serif;
+  background:var(--bg); color:var(--ink); overflow:hidden;
+  overscroll-behavior:none;
+}
+button,input,select,textarea{font-family:inherit; font-size:inherit; color:inherit}
+button{border:0; background:none; cursor:pointer}
+.hidden{display:none !important}
+
+/* ===== map ===== */
+#map{position:fixed; inset:0; z-index:0; background:#dfe7e2}
+.leaflet-control-attribution{
+  font-family:'Cairo',sans-serif; font-size:9px !important; background:rgba(255,255,255,.82) !important;
+  padding:1px 6px !important; border-radius:8px 0 0 0; direction:ltr;
+}
+.leaflet-control-attribution a{color:#4a5a54 !important}
+.leaflet-control-zoom{display:none}
+.pin-me,.pin-dest{position:relative}
+.pin-me i{
+  display:block; width:18px; height:18px; border-radius:50%;
+  background:var(--brand); border:3px solid #fff; box-shadow:0 0 0 8px rgba(0,184,113,.20), 0 4px 10px rgba(0,0,0,.25);
+}
+.pin-dest i{
+  display:block; width:26px; height:26px; border-radius:50% 50% 50% 4px; transform:rotate(45deg);
+  background:var(--ink); border:3px solid #fff; box-shadow:0 6px 14px rgba(0,0,0,.28);
+}
+.car-marker{
+  width:34px;height:34px;border-radius:50%;background:#fff;display:grid;place-items:center;
+  box-shadow:0 4px 12px rgba(0,0,0,.28); font-size:17px; border:2px solid var(--brand);
+}
+
+/* ===== top bar ===== */
+.topbar{
+  position:fixed; top:0; left:0; right:0; z-index:20; display:flex; align-items:center; gap:10px;
+  padding:calc(10px + env(safe-area-inset-top)) 14px 10px; pointer-events:none;
+}
+.topbar > *{pointer-events:auto}
+.brand{
+  display:flex; align-items:center; gap:8px; background:rgba(255,255,255,.96);
+  padding:7px 14px 7px 10px; border-radius:999px; box-shadow:var(--shadow); backdrop-filter:blur(8px);
+}
+.brand .mark{
+  width:30px;height:30px;border-radius:9px;background:var(--ink);display:grid;place-items:center;flex:none;
+}
+.brand .mark svg{width:18px;height:18px}
+.brand b{font-size:15px; font-weight:800; letter-spacing:-.2px}
+.brand small{display:block; font-size:9px; color:var(--muted); font-weight:600; margin-top:-3px}
+.spacer{flex:1}
+.round-btn{
+  width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.96); box-shadow:var(--shadow);
+  display:grid;place-items:center; backdrop-filter:blur(8px); position:relative;
+}
+.round-btn svg{width:20px;height:20px;stroke:var(--ink)}
+.round-btn .dot{position:absolute; top:9px; left:10px; width:7px;height:7px;border-radius:50%;background:var(--brand); border:1.5px solid #fff}
+
+/* ===== sheet ===== */
+.sheet{
+  position:fixed; z-index:15; left:0; right:0; bottom:0; margin:0 auto; max-width:560px;
+  background:var(--card); border-radius:var(--sheet-r) var(--sheet-r) 0 0;
+  box-shadow:0 -10px 40px rgba(10,20,16,.16);
+  padding:10px 16px calc(14px + env(safe-area-inset-bottom));
+  max-height:86dvh; display:flex; flex-direction:column;
+  transition:transform .28s cubic-bezier(.2,.8,.2,1), opacity .2s;
+}
+.sheet.collapsed{transform:translateY(calc(100% + 20px)); opacity:0; pointer-events:none}
+.grabber{width:44px;height:5px;border-radius:99px;background:#E2E9E6;margin:0 auto 10px; flex:none}
+.sheet-body{overflow-y:auto; -webkit-overflow-scrolling:touch; flex:1; padding-bottom:2px}
+h2.t{font-size:19px;font-weight:800;margin:0 0 2px}
+p.s{font-size:12.5px;color:var(--muted);margin:0 0 14px;line-height:1.6}
+
+/* ===== search field ===== */
+.searchbar{
+  display:flex; align-items:center; gap:10px; background:var(--bg); border:1.5px solid var(--line);
+  border-radius:16px; padding:13px 14px; cursor:pointer;
+}
+.searchbar svg{width:19px;height:19px;stroke:var(--muted); flex:none}
+.searchbar span{font-size:15px; font-weight:700; color:#39443F}
+.searchbar.typing{border-color:var(--brand); background:#fff; box-shadow:0 0 0 4px rgba(0,184,113,.10)}
+input.field{
+  width:100%; border:1.5px solid var(--line); background:var(--bg); border-radius:14px;
+  padding:13px 14px; font-size:15px; font-weight:600; outline:none; transition:border-color .15s, box-shadow .15s;
+}
+input.field:focus{border-color:var(--brand); background:#fff; box-shadow:0 0 0 4px rgba(0,184,113,.10)}
+textarea.field{width:100%;border:1.5px solid var(--line);background:var(--bg);border-radius:14px;padding:12px 14px;font-size:14px;font-weight:600;outline:none;resize:none}
+label.lbl{display:block;font-size:11.5px;font-weight:800;color:var(--muted);margin:0 2px 6px}
+
+/* ===== lists ===== */
+.list{display:flex; flex-direction:column; gap:2px; margin-top:6px}
+.row{
+  display:flex; align-items:center; gap:12px; padding:12px 8px; border-radius:14px; text-align:right;
+  transition:background .15s;
+}
+.row:active{background:var(--bg)}
+.row .ic{
+  width:38px;height:38px;border-radius:12px;background:var(--bg);display:grid;place-items:center;flex:none;
+}
+.row .ic svg{width:18px;height:18px;stroke:var(--ink)}
+.row .tx{flex:1; min-width:0}
+.row .tx b{display:block; font-size:14.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.row .tx small{display:block; font-size:11.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1px}
+.row .meta{font-size:12px; color:var(--muted); font-weight:700; flex:none}
+.divider{height:1px;background:var(--line);margin:8px 4px}
+
+/* ===== chips / shortcuts ===== */
+.chips{display:flex; gap:8px; overflow-x:auto; padding:2px 0 4px; margin:12px 0 4px; scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{
+  display:flex; align-items:center; gap:6px; background:var(--bg); border:1.5px solid var(--line);
+  border-radius:999px; padding:8px 13px; font-size:12.5px; font-weight:700; white-space:nowrap; flex:none;
+}
+.chip svg{width:15px;height:15px;stroke:var(--ink)}
+
+/* ===== services ===== */
+.svc-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:9px; margin-top:12px}
+.svc{
+  background:var(--bg); border:1.5px solid var(--line); border-radius:18px; padding:14px 8px; text-align:center;
+  transition:transform .12s, border-color .15s;
+}
+.svc:active{transform:scale(.97); border-color:var(--brand)}
+.svc .ic{width:40px;height:40px;border-radius:13px;background:#fff;display:grid;place-items:center;margin:0 auto 8px; box-shadow:0 2px 6px rgba(10,20,16,.06)}
+.svc .ic svg{width:21px;height:21px;stroke:var(--ink)}
+.svc b{display:block; font-size:12.5px; font-weight:800}
+.svc small{display:block; font-size:10px; color:var(--muted); margin-top:1px}
+
+/* ===== ride options ===== */
+.opt{
+  display:flex; align-items:center; gap:12px; padding:12px; border-radius:18px; border:2px solid transparent;
+  background:var(--bg); margin-bottom:8px; transition:border-color .15s, background .15s;
+}
+.opt.active{border-color:var(--ink); background:#fff}
+.opt .veh{width:52px;height:44px;display:grid;place-items:center;flex:none;font-size:26px}
+.opt .info{flex:1; min-width:0}
+.opt .info b{display:block;font-size:14.5px;font-weight:800}
+.opt .info small{display:block;font-size:11.5px;color:var(--muted);margin-top:1px}
+.opt .price{text-align:left; flex:none}
+.opt .price b{display:block;font-size:16px;font-weight:900}
+.opt .price small{display:block;font-size:10px;color:var(--muted);margin-top:-1px}
+
+/* ===== route summary ===== */
+.route-box{background:var(--bg); border-radius:18px; padding:12px 14px; margin-bottom:14px; position:relative}
+.route-line{position:absolute; right:20px; top:26px; bottom:26px; width:2px; background:repeating-linear-gradient(var(--line) 0 4px, transparent 4px 8px)}
+.route-item{display:flex; align-items:flex-start; gap:12px; position:relative; z-index:1}
+.route-item + .route-item{margin-top:10px}
+.route-item .bullet{width:12px;height:12px;border-radius:50%;flex:none;margin-top:4px;border:3px solid #fff;box-shadow:0 0 0 2px var(--line)}
+.route-item.from .bullet{background:var(--brand); box-shadow:0 0 0 2px var(--brand)}
+.route-item.to .bullet{background:var(--ink); box-shadow:0 0 0 2px var(--ink)}
+.route-item .tx{flex:1;min-width:0}
+.route-item .tx small{display:block;font-size:10px;font-weight:800;color:var(--muted)}
+.route-item .tx b{display:block;font-size:13.5px;font-weight:700;line-height:1.35}
+.route-item .edit{font-size:11.5px;font-weight:800;color:var(--brand-d);padding:4px 6px;flex:none}
+
+/* ===== buttons ===== */
+.btn{
+  display:flex; align-items:center; justify-content:center; gap:8px; width:100%;
+  background:var(--ink); color:#fff; border-radius:16px; padding:15px; font-size:15.5px; font-weight:800;
+  transition:transform .1s, opacity .2s;
+}
+.btn:active{transform:scale(.985)}
+.btn[disabled]{opacity:.45; pointer-events:none}
+.btn.green{background:var(--brand); color:#04120C}
+.btn.ghost{background:var(--bg); color:var(--ink)}
+.btn.danger{background:#FDECEC; color:var(--danger)}
+.btn svg{width:18px;height:18px;stroke:currentColor}
+.btn.sm{padding:11px; font-size:13.5px; border-radius:13px}
+
+/* ===== stats row ===== */
+.stats{display:flex; gap:8px; margin:10px 0 14px}
+.stat{flex:1; background:var(--bg); border-radius:14px; padding:10px 8px; text-align:center}
+.stat b{display:block;font-size:14px;font-weight:900}
+.stat small{display:block;font-size:10px;color:var(--muted);font-weight:700;margin-top:1px}
+
+/* ===== radar / matching ===== */
+.radar{position:relative;width:110px;height:110px;margin:8px auto 16px;display:grid;place-items:center}
+.radar span{position:absolute;inset:0;border-radius:50%;border:2px solid var(--brand);opacity:0;animation:pulse 2.4s ease-out infinite}
+.radar span:nth-child(2){animation-delay:.8s}
+.radar span:nth-child(3){animation-delay:1.6s}
+.radar .core{width:56px;height:56px;border-radius:50%;background:var(--brand-soft);display:grid;place-items:center;font-size:26px}
+@keyframes pulse{0%{transform:scale(.45);opacity:.85}100%{transform:scale(1);opacity:0}}
+
+/* ===== driver card ===== */
+.driver{display:flex;align-items:center;gap:12px;background:var(--bg);border-radius:18px;padding:12px;margin-bottom:12px}
+.driver .av{width:52px;height:52px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:900;font-size:19px;flex:none}
+.driver .info{flex:1;min-width:0}
+.driver .info b{display:block;font-size:15px;font-weight:800}
+.driver .info small{display:block;font-size:11.5px;color:var(--muted);margin-top:1px}
+.driver .rate{font-size:12px;font-weight:800;background:#fff;border-radius:10px;padding:5px 9px;flex:none}
+.plate{display:inline-block;background:#fff;border:1.5px solid var(--line);border-radius:7px;padding:1px 7px;font-size:11px;font-weight:800;margin-top:3px;letter-spacing:1px}
+
+/* ===== trip progress ===== */
+.progress{height:6px;background:var(--bg);border-radius:99px;overflow:hidden;margin:4px 0 12px}
+.progress i{display:block;height:100%;background:var(--brand);width:0%;transition:width .8s linear}
+
+/* ===== modal ===== */
+.scrim{position:fixed;inset:0;background:rgba(8,17,14,.42);backdrop-filter:blur(2px);z-index:30;opacity:0;pointer-events:none;transition:opacity .2s}
+.scrim.on{opacity:1;pointer-events:auto}
+.modal{
+  position:fixed; z-index:31; left:0; right:0; bottom:0; margin:0 auto; max-width:560px;
+  background:#fff; border-radius:24px 24px 0 0; padding:16px 16px calc(18px + env(safe-area-inset-bottom));
+  transform:translateY(105%); transition:transform .28s cubic-bezier(.2,.8,.2,1); max-height:90dvh; overflow-y:auto;
+}
+.modal.on{transform:translateY(0)}
+.modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.modal-head h3{font-size:17px;font-weight:800;margin:0}
+.x{width:34px;height:34px;border-radius:50%;background:var(--bg);display:grid;place-items:center}
+.x svg{width:17px;height:17px;stroke:var(--ink)}
+
+/* ===== toast ===== */
+.toast{
+  position:fixed; z-index:60; left:50%; bottom:calc(96px + env(safe-area-inset-bottom)); transform:translate(-50%,20px);
+  background:var(--ink); color:#fff; font-size:13px; font-weight:700; padding:11px 18px; border-radius:14px;
+  box-shadow:var(--shadow); opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; max-width:88vw; text-align:center;
+}
+.toast.on{opacity:1; transform:translate(-50%,0)}
+
+/* ===== stars ===== */
+.stars{display:flex; gap:6px; justify-content:center; margin:6px 0 14px}
+.stars button{font-size:30px; filter:grayscale(1); opacity:.35; transition:transform .1s}
+.stars button.on{filter:none; opacity:1; transform:scale(1.06)}
+
+/* ===== skeleton ===== */
+.sk{height:44px;border-radius:12px;background:linear-gradient(90deg,#EEF3F1 25%,#F7FAF9 37%,#EEF3F1 63%);background-size:400% 100%;animation:sh 1.2s infinite;margin-bottom:8px}
+@keyframes sh{0%{background-position:100% 0}100%{background-position:0 0}}
+@media (prefers-reduced-motion:reduce){*{animation:none !important; transition:none !important}}
+</style>
+</head>
+<body>
+
+<div id="map"></div>
+
+<!-- ===== top bar ===== -->
+<div class="topbar">
+  <div class="brand">
+    <div class="mark">
+      <svg viewBox="0 0 64 64" fill="none"><path d="M18 20h11v15a7 7 0 0 0 7 7h10" stroke="#00B871" stroke-width="7" stroke-linecap="round"/><circle cx="20" cy="20" r="4.5" fill="#00B871"/><circle cx="48" cy="42" r="4.5" fill="#00B871"/></svg>
+    </div>
+    <div><b>وصّلني</b><small>مركز الصف والقرى</small></div>
+  </div>
+  <div class="spacer"></div>
+  <button class="round-btn" onclick="openAccount()" aria-label="حسابي">
+    <span class="dot" id="acctDot"></span>
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.2-3.6 4-5.4 7.5-5.4S18.3 16.4 19.5 20"/></svg>
+  </button>
+</div>
+
+<!-- ===== main sheet ===== -->
+<div class="sheet" id="sheet">
+  <div class="grabber"></div>
+  <div class="sheet-body" id="sheetBody">
+
+    <!-- view: home -->
+    <section id="view-home">
+      <h2 class="t" id="greet">رايح فين النهاردة؟</h2>
+      <p class="s">توك توك، موتوسيكل، أو عربية ملاكي — من أي مكان في الصف لأي قرية.</p>
+      <div class="searchbar" onclick="openSearch('to')">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+        <span>اكتب وجهتك… أو اسم القرية</span>
+      </div>
+      <div class="chips" id="shortcuts"></div>
+      <div class="svc-grid">
+        <button class="svc" onclick="openSearch('to')">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M5 17h14M6.5 17V9.5l2-4h7l2 4V17"/><circle cx="8.5" cy="17.5" r="1.6"/><circle cx="15.5" cy="17.5" r="1.6"/></svg></div>
+          <b>مشوار</b><small>داخل الصف</small>
+        </button>
+        <button class="svc" onclick="openDelivery()">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M4 8h9v8H4z"/><path d="M13 11h4l3 3v2h-7z"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/></svg></div>
+          <b>توصيل طلب</b><small>صيدلية أو محل</small>
+        </button>
+        <button class="svc" onclick="openIntercity()">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg></div>
+          <b>سفر</b><small>حلوان والمعادي</small>
+        </button>
+      </div>
+      <div class="divider"></div>
+      <div class="list" id="homeRecent"></div>
+    </section>
+
+    <!-- view: search -->
+    <section id="view-search" class="hidden">
+      <div class="searchbar typing" style="padding:0;border:0;background:transparent;box-shadow:none">
+        <button class="x" onclick="backTo('home')" aria-label="رجوع">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg>
+        </button>
+        <input class="field" id="q" placeholder="اكتب اسم المكان أو القرية" autocomplete="off" oninput="onQuery()">
+      </div>
+      <div class="list" id="results"></div>
+    </section>
+
+    <!-- view: options -->
+    <section id="view-options" class="hidden">
+      <div class="route-box">
+        <div class="route-line"></div>
+        <div class="route-item from">
+          <span class="bullet"></span>
+          <div class="tx"><small>الانطلاق</small><b id="optFrom">—</b></div>
+          <button class="edit" onclick="openSearch('from')">تغيير</button>
+        </div>
+        <div class="route-item to">
+          <span class="bullet"></span>
+          <div class="tx"><small>الوجهة</small><b id="optTo">—</b></div>
+          <button class="edit" onclick="openSearch('to')">تغيير</button>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat"><b id="optDist">—</b><small>المسافة</small></div>
+        <div class="stat"><b id="optTime">—</b><small>المدة</small></div>
+        <div class="stat"><b>كاش</b><small>الدفع</small></div>
+      </div>
+      <div id="rideOptions"></div>
+      <button class="btn green" id="requestBtn" onclick="requestRide()">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M5 17h14M6.5 17V9.5l2-4h7l2 4V17"/><circle cx="8.5" cy="17.5" r="1.6"/><circle cx="15.5" cy="17.5" r="1.6"/></svg>
+        <span id="requestLabel">اطلب المشوار</span>
+      </button>
+      <p class="s" style="text-align:center;margin:10px 0 0">السعر تقديري حسب المسافة الحقيقية على الخريطة</p>
+    </section>
+
+    <!-- view: searching -->
+    <section id="view-searching" class="hidden" style="text-align:center">
+      <div class="radar"><span></span><span></span><span></span><div class="core">📡</div></div>
+      <h2 class="t" id="searchTitle">بنبعت طلبك للمكتب…</h2>
+      <p class="s" id="searchSub">ثواني ونجهزلك أقرب كابتن في منطقتك</p>
+      <button class="btn ghost" onclick="cancelRequest()">إلغاء الطلب</button>
+    </section>
+
+    <!-- view: request sent -->
+    <section id="view-sent" class="hidden">
+      <h2 class="t" id="sentTitle">طلبك وصل للمكتب ✅</h2>
+      <p class="s" id="sentSub">رقم الطلب <b id="orderNo">—</b> — المكتب هيكلمك على واتساب لتأكيد الكابتن والسعر.</p>
+      <div class="stats">
+        <div class="stat"><b id="sentPrice">—</b><small>السعر التقديري</small></div>
+        <div class="stat"><b id="sentEta">—</b><small>وقت الوصول</small></div>
+      </div>
+      <a class="btn green" id="waBtn" href="#" target="_blank" rel="noopener" style="text-decoration:none;margin-bottom:8px">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-3.2-6.4"/><path d="M4 20l1.6-4"/></svg>
+        ابعته على واتساب المكتب
+      </a>
+      <div style="display:flex;gap:8px">
+        <a class="btn ghost sm" id="callBtn" href="tel:01111465578" style="text-decoration:none">اتصال بالمكتب</a>
+        <button class="btn ghost sm" onclick="backTo('home')">رجوع للرئيسية</button>
+      </div>
+    </section>
+
+    <!-- view: trips -->
+    <section id="view-trips" class="hidden">
+      <div class="modal-head" style="margin-bottom:6px">
+        <h2 class="t" style="margin:0">مشاويري</h2>
+        <button class="x" onclick="backTo('home')"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+      <p class="s">كل طلب طلبته من التطبيق، محفوظ على تليفونك.</p>
+      <div class="list" id="tripsList"></div>
+    </section>
+
+  </div>
+</div>
+
+<!-- ===== bottom nav ===== -->
+<div class="sheet" id="navBar" style="padding:8px 10px calc(8px + env(safe-area-inset-bottom));max-height:none">
+  <div style="display:flex;justify-content:space-around;align-items:center">
+    <button class="row" style="flex-direction:column;gap:3px;padding:4px 10px;align-items:center" onclick="backTo('home')">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#0A1410" stroke-width="2" stroke-linecap="round"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>
+      <span style="font-size:10.5px;font-weight:800">الرئيسية</span>
+    </button>
+    <button class="row" style="flex-direction:column;gap:3px;padding:4px 10px;align-items:center" onclick="openTrips()">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#0A1410" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+      <span style="font-size:10.5px;font-weight:800">مشاويري</span>
+    </button>
+    <button class="row" style="flex-direction:column;gap:3px;padding:4px 10px;align-items:center" onclick="openSafety()">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#0A1410" stroke-width="2" stroke-linecap="round"><path d="M12 3.5 19 6v6c0 4.2-3 7.3-7 8.5-4-1.2-7-4.3-7-8.5V6z"/><path d="m9 12 2 2 4-4"/></svg>
+      <span style="font-size:10.5px;font-weight:800">السلامة</span>
+    </button>
+    <button class="row" style="flex-direction:column;gap:3px;padding:4px 10px;align-items:center" onclick="openCaptain()">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#0A1410" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c1-3.4 3.7-5.2 7-5.2s6 1.8 7 5.2"/></svg>
+      <span style="font-size:10.5px;font-weight:800">كابتن</span>
+    </button>
+  </div>
+</div>
+
+<!-- ===== modals ===== -->
+<div class="scrim" id="scrim" onclick="closeModals()"></div>
+
+<div class="modal" id="mCaptain">
+  <div class="modal-head"><h3>انضم ككابتن في وصّلني</h3><button class="x" onclick="closeModals()"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+  <p class="s">سجّل بياناتك والمكتب هيكلمك لتفعيل حسابك. الشغل داخل مركز الصف والقرى.</p>
+  <label class="lbl">الاسم</label>
+  <input class="field" id="capName" placeholder="اسمك بالكامل" style="margin-bottom:10px">
+  <label class="lbl">رقم الموبايل (واتساب)</label>
+  <input class="field" id="capPhone" type="tel" inputmode="tel" placeholder="01xxxxxxxxx" style="margin-bottom:10px">
+  <label class="lbl">نوع المركبة</label>
+  <select class="field" id="capVehicle" style="margin-bottom:10px">
+    <option value="توك توك">توك توك</option>
+    <option value="موتوسيكل">موتوسيكل</option>
+    <option value="تروسيكل">تروسيكل</option>
+    <option value="ملاكي">سيارة ملاكي</option>
+    <option value="ملاكي مكيف">ملاكي مكيف</option>
+  </select>
+  <label class="lbl">القرية أو المنطقة</label>
+  <input class="field" id="capArea" placeholder="مثال: الصف البلد / الشوبك / الأقواز" style="margin-bottom:14px">
+  <button class="btn green" onclick="submitCaptain()">إرسال طلب الانضمام</button>
+</div>
+
+<div class="modal" id="mDelivery">
+  <div class="modal-head"><h3>توصيل طلب</h3><button class="x" onclick="closeModals()"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+  <p class="s">صيدلية، محل، أو أي حاجة محتاجها توصلك. اكتب التفاصيل والمكتب هيرتب المندوب.</p>
+  <label class="lbl">المكان اللي هنجيب منه</label>
+  <input class="field" id="dlShop" placeholder="اسم المحل أو الصيدلية" style="margin-bottom:10px">
+  <label class="lbl">عنوان التسليم</label>
+  <input class="field" id="dlAddr" placeholder="القرية / الشارع / علامة مميزة" style="margin-bottom:10px">
+  <label class="lbl">تفاصيل الطلب</label>
+  <textarea class="field" id="dlNote" rows="2" placeholder="اكتب الطلب بالتفصيل" style="margin-bottom:14px"></textarea>
+  <button class="btn green" onclick="submitDelivery()">اطلب مندوب</button>
+</div>
+
+<div class="modal" id="mIntercity">
+  <div class="modal-head"><h3>رحلات خارج مركز الصف</h3><button class="x" onclick="closeModals()"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+  <p class="s">رحلات ملاكي بسعر ثابت من الصف، والمكتب بيأكد الميعاد.</p>
+  <div class="list" id="intercityList"></div>
+</div>
+
+<div class="modal" id="mSafety">
+  <div class="modal-head"><h3>مركز الأمان</h3><button class="x" onclick="closeModals()"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+  <div style="background:var(--brand-soft);border-radius:16px;padding:12px 14px;font-size:12.5px;line-height:1.75;font-weight:600;margin-bottom:12px">
+    <b>قبل ما تركب:</b> اتأكد من اسم الكابتن ورقم اللوحة. <br>
+    <b>وأنت في المشوار:</b> ابعت تفاصيل المشوار لحد من أهلك. <br>
+    <b>لو حسيت بأي خطر:</b> اطلب من الكابتن يقف في مكان آمن، واتصل بالنجدة فورًا.
+  </div>
+  <a class="btn danger" href="tel:122" style="text-decoration:none;margin-bottom:8px">اتصال بالنجدة 122</a>
+  <a class="btn ghost" href="tel:01111465578" style="text-decoration:none">اتصال بمكتب وصّلني</a>
+</div>
+
+<div class="modal" id="mAccount">
+  <div class="modal-head"><h3>حسابي</h3><button class="x" onclick="closeModals()"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+  <p class="s">اسمك ورقمك بيتحفظوا على تليفونك، وبيتبعتوا مع الطلب للمكتب بس.</p>
+  <label class="lbl">الاسم</label>
+  <input class="field" id="acName" placeholder="اسمك" style="margin-bottom:10px">
+  <label class="lbl">رقم الموبايل</label>
+  <input class="field" id="acPhone" type="tel" inputmode="tel" placeholder="01xxxxxxxxx" style="margin-bottom:14px">
+  <button class="btn" onclick="saveAccount()">حفظ</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+/* =========================================================
+   وصّلني — تطبيق مشاوير مركز الصف
+   خريطة حقيقية (OpenStreetMap) + مسارات حقيقية (OSRM)
+   ========================================================= */
+const CFG = {
+  officePhone: '201111465578',      // واتساب المكتب
+  officePhoneLocal: '01111465578',
+  center: [29.5753, 31.2867],       // مركز الصف
+  zoom: 13
+};
+
+/* ---------- أماكن حقيقية بإحداثياتها ---------- */
+const PLACES = [
+  // داخل مدينة الصف
+  { n:'سوق الصف الحضاري',        a:'الصف البلد',        lat:29.57534, lng:31.28672, k:'city' },
+  { n:'مستشفى الصف المركزي',     a:'شارع المستشفى، الصف', lat:29.58344, lng:31.28467, k:'city' },
+  { n:'موقف سيارات الصف',        a:'الصف البلد',        lat:29.58533, lng:31.28585, k:'city' },
+  { n:'مركز شرطة الصف',          a:'الصف',              lat:29.57477, lng:31.28245, k:'city' },
+  { n:'محكمة الصف الابتدائية',    a:'الصف',              lat:29.57601, lng:31.28340, k:'city' },
+  { n:'نادي الصف الرياضي',       a:'الصف',              lat:29.57923, lng:31.28932, k:'city' },
+  { n:'مسجد الجهاد',             a:'الصف',              lat:29.57628, lng:31.29429, k:'city' },
+  { n:'مرور الصف',               a:'طريق الصف',         lat:29.57584, lng:31.31669, k:'city' },
+  // القرى
+  { n:'الشوبك الشرقي',           a:'مركز الصف',         lat:29.74893, lng:31.28043, k:'village' },
+  { n:'عرب الحصار',              a:'مركز الصف',         lat:29.60859, lng:31.31699, k:'village' },
+  { n:'الأقواز',                 a:'مركز الصف',         lat:29.61898, lng:31.29105, k:'village' },
+  { n:'الفهميين',                a:'مركز الصف',         lat:29.59627, lng:31.28875, k:'village' },
+  { n:'غمازة الكبرى',            a:'مركز الصف',         lat:29.70856, lng:31.29940, k:'village' },
+  { n:'الأخصاص',                 a:'مركز الصف',         lat:29.70221, lng:31.28810, k:'village' },
+  { n:'نزلة عليان',              a:'مركز الصف',         lat:29.67641, lng:31.30271, k:'village' },
+  { n:'المنيا',                  a:'مركز الصف',         lat:29.74325, lng:31.29765, k:'village' },
+  { n:'الجزيرة الشقراء',         a:'مركز الصف',         lat:29.59334, lng:31.27533, k:'village' },
+  { n:'اسكر',                    a:'مركز الصف',         lat:29.53103, lng:31.29166, k:'village' },
+  { n:'الودي',                   a:'مركز الصف',         lat:29.52119, lng:31.27421, k:'village' },
+  { n:'الديسمي',                 a:'مركز الصف',         lat:29.49361, lng:31.27498, k:'village' },
+  // خارج المركز
+  { n:'محطة مترو حلوان',         a:'حلوان',             lat:29.84898, lng:31.33423, k:'out' },
+  { n:'المعادي / كورنيش النيل',  a:'القاهرة',           lat:29.95951, lng:31.25893, k:'out' },
+  { n:'محطة مترو المنيب',        a:'الجيزة',            lat:29.98118, lng:31.21237, k:'out' }
+];
+
+const INTERCITY = [
+  { n:'محطة مترو حلوان', price:65,  note:'ملاكي مكيف · حوالي 35 دقيقة' },
+  { n:'المعادي / كورنيش النيل', price:90, note:'ملاكي خاص · حوالي 45 دقيقة' },
+  { n:'محطة مترو المنيب', price:110, note:'ملاكي خاص · حوالي 55 دقيقة' }
+];
+
+const VEHICLES = [
+  { id:'moto',   name:'موتوسيكل',    icon:'🛵', base:8,  perKm:2.2, min:10, eta:'2–4 دقايق', desc:'أسرع وأرخص لشخص واحد' },
+  { id:'tuktuk', name:'توك توك',     icon:'🛺', base:10, perKm:2.6, min:12, eta:'3–6 دقايق', desc:'الأشهر جوه الصف والقرى' },
+  { id:'car',    name:'ملاكي',       icon:'🚗', base:18, perKm:4.5, min:25, eta:'5–9 دقايق', desc:'عربية ملاكي للسفر والشنط' },
+  { id:'carAc',  name:'ملاكي مكيف',  icon:'🚙', base:24, perKm:5.5, min:35, eta:'6–12 دقيقة', desc:'مكيف ومناسب للمشاوير الطويلة' }
+];
+
+/* ---------- حالة التطبيق ---------- */
+const S = {
+  from: null, to: null, picking: 'to', vehicle: 'tuktuk',
+  km: 0, mins: 0, route: null, fixedPrice: null,
+  order: null, searchToken: 0, results: []
+};
+
+/* ---------- تخزين محلي ---------- */
+const store = {
+  get(k, d){ try { return JSON.parse(localStorage.getItem('wsl_'+k)) ?? d; } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem('wsl_'+k, JSON.stringify(v)); } catch(e){} }
+};
+let user = store.get('user', { name:'', phone:'' });
+let trips = store.get('trips', []);
+let recent = store.get('recent', []);
+
+/* ---------- أدوات ---------- */
+const $ = id => document.getElementById(id);
+const fmtJ = n => Math.round(n) + ' ج';
+function haversine(a, b){
+  const R=6371, dLat=(b.lat-a.lat)*Math.PI/180, dLng=(b.lng-a.lng)*Math.PI/180;
+  const s = Math.sin(dLat/2)**2 + Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLng/2)**2;
+  return 2*R*Math.asin(Math.sqrt(s));
+}
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove('on'), 2600);
+}
+function priceFor(v, km){
+  if (S.fixedPrice) return S.fixedPrice;
+  return Math.max(v.min, Math.round(v.base + v.perKm * Math.max(km, 0.5)));
+}
+function minsText(m){ return m < 60 ? Math.max(1, Math.round(m)) + ' دقيقة' : (m/60).toFixed(1) + ' ساعة'; }
+
+/* ---------- الخريطة ---------- */
+const map = L.map('map', { zoomControl:false, attributionControl:true }).setView(CFG.center, CFG.zoom);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>'
+}).addTo(map);
+
+const meIcon = L.divIcon({ className:'', html:'<div class="pin-me"><i></i></div>', iconSize:[18,18], iconAnchor:[9,9] });
+const destIcon = L.divIcon({ className:'', html:'<div class="pin-dest"><i></i></div>', iconSize:[26,26], iconAnchor:[13,22] });
+const carIcon = L.divIcon({ className:'', html:'<div class="car-marker">🚗</div>', iconSize:[34,34], iconAnchor:[17,17] });
+
+let meMarker = null, destMarker = null, carMarker = null;
+let routeLine = null, routeCasing = null;
+
+function setMe(place, fly){
+  S.from = place;
+  if (meMarker) map.removeLayer(meMarker);
+  meMarker = L.marker([place.lat, place.lng], { icon: meIcon, zIndexOffset: 500 }).addTo(map);
+  if (fly) map.flyTo([place.lat, place.lng], Math.max(map.getZoom(), 14), { duration:.8 });
+  updateOptionsView();
+}
+function setDest(place){
+  S.to = place; S.fixedPrice = null;
+  if (destMarker) map.removeLayer(destMarker);
+  destMarker = L.marker([place.lat, place.lng], { icon: destIcon, zIndexOffset: 400 }).addTo(map);
+  updateOptionsView();
+}
+
+/* ---------- المسار الحقيقي على الطرق ---------- */
+async function drawRoute(){
+  if (!S.from || !S.to) return;
+  if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+  if (routeCasing) { map.removeLayer(routeCasing); routeCasing = null; }
+  const a = S.from, b = S.to;
+  let coords = [[a.lat,a.lng],[b.lat,b.lng]], km = haversine(a,b)*1.3, mins = km*2.6;
+  try {
+    const url = 'https://router.project-osrm.org/route/v1/driving/' +
+      a.lng + ',' + a.lat + ';' + b.lng + ',' + b.lat + '?overview=full&geometries=geojson';
+    const r = await fetch(url, { cache:'no-store' });
+    const j = await r.json();
+    if (j && j.routes && j.routes[0]) {
+      coords = j.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
+      km = j.routes[0].distance / 1000;
+      mins = j.routes[0].duration / 60;
+      S.route = coords;
+    }
+  } catch(e){ S.route = coords; }
+  if (!S.route) S.route = coords;
+  S.km = km; S.mins = mins;
+  routeCasing = L.polyline(coords, { color:'#ffffff', weight:11, opacity:.95, lineCap:'round', lineJoin:'round' }).addTo(map);
+  routeLine  = L.polyline(coords, { color:'#00B871', weight:6, opacity:1, lineCap:'round', lineJoin:'round' }).addTo(map);
+  const bounds = L.latLngBounds(coords);
+  map.fitBounds(bounds, { padding:[70,110], paddingBottomRight:[70, 240], maxZoom:15 });
+  updateOptionsView();
+}
+
+/* ---------- الشاشات ---------- */
+const VIEWS = ['home','search','options','searching','sent','trips'];
+function showView(name){
+  VIEWS.forEach(v => $('view-'+v).classList.toggle('hidden', v !== name));
+  const hideNav = ['options','searching','sent'].includes(name);
+  $('navBar').classList.toggle('collapsed', hideNav);
+  if (name === 'search') setTimeout(()=>$('q').focus(), 120);
+  if (name === 'home') {
+    $('sheet').style.maxHeight = '86dvh';
+    if (S.from && !S.to) map.flyTo([S.from.lat, S.from.lng], 14, { duration:.7 });
+    renderHome();
+  }
+}
+function backTo(name){ closeModals(); showView(name || 'home'); }
+
+/* ---------- الرئيسية ---------- */
+function renderHome(){
+  const h = new Date().getHours();
+  const g = h < 12 ? 'صباح الخير' : h < 18 ? 'نهارك سعيد' : 'مساء الخير';
+  $('greet').textContent = user.name ? g + ' ' + user.name.split(' ')[0] + '، رايح فين؟' : 'رايح فين النهاردة؟';
+
+  const sc = $('shortcuts');
+  sc.innerHTML = '';
+  const chips = [];
+  chips.push({ t:'موقعي الحالي', ic:'◎', fn: useMyLocation });
+  chips.push({ t:'سوق الصف', ic:'◉', fn: () => { setDest(PLACES[0]); showView('options'); drawRoute(); } });
+  chips.push({ t:'مستشفى الصف', ic:'✚', fn: () => { setDest(PLACES[1]); showView('options'); drawRoute(); } });
+  chips.push({ t:'موقف الصف', ic:'▣', fn: () => { setDest(PLACES[2]); showView('options'); drawRoute(); } });
+  (recent || []).slice(0,2).forEach(r => chips.push({ t:r.n, ic:'↺', fn: () => { const p = PLACES.find(x=>x.n===r.n); if (p) { setDest(p); showView('options'); drawRoute(); } } }));
+  chips.forEach(c => {
+    const b = document.createElement('button');
+    b.className = 'chip'; b.innerHTML = '<span>' + c.ic + '</span> ' + c.t;
+    b.onclick = c.fn; sc.appendChild(b);
+  });
+
+  const list = $('homeRecent');
+  const items = (recent || []).slice(0,3);
+  list.innerHTML = items.length
+    ? items.map(r => rowHtml('↺', r.n, r.a || 'زيارة سابقة', '')).join('')
+    : '<div style="font-size:12px;color:var(--muted);padding:10px 4px">لسه مفيش مشاوير. اطلب أول مشوار وهيظهر هنا.</div>';
+  [...list.querySelectorAll('[data-n]')].forEach(el => {
+    el.onclick = () => { const p = PLACES.find(x=>x.n===el.dataset.n); if (p){ setDest(p); showView('options'); drawRoute(); } };
+  });
+}
+
+function rowHtml(ic, title, sub, meta){
+  return '<div class="row" data-n="' + title.replace(/"/g,'') + '">' +
+    '<div class="ic">' + ic + '</div>' +
+    '<div class="tx"><b>' + title + '</b><small>' + sub + '</small></div>' +
+    (meta ? '<div class="meta">' + meta + '</div>' : '') + '</div>';
+}
+
+/* ---------- البحث ---------- */
+let searchTimer = null;
+function openSearch(which){
+  S.picking = which || 'to';
+  showView('search');
+  $('q').value = '';
+  renderResults(defaultResults());
+  setTimeout(()=>$('q').focus(), 150);
+}
+function defaultResults(){
+  const gps = { n:'موقعي الحالي (GPS)', a:'استخدم موقعك من الخريطة', lat:null, lng:null, k:'gps' };
+  const near = PLACES.filter(p => p.k === 'city').slice(0,5);
+  return [gps, ...near];
+}
+function onQuery(){
+  clearTimeout(searchTimer);
+  const q = $('q').value.trim();
+  if (q.length < 2) { renderResults(defaultResults()); return; }
+  const local = PLACES.filter(p => (p.n + ' ' + p.a).includes(q));
+  renderResults(local.length ? local : [{ n:'بندور…', a:'', lat:null, lng:null, k:'loading' }]);
+  searchTimer = setTimeout(() => remoteSearch(q, local), 320);
+}
+async function remoteSearch(q, local){
+  const token = ++S.searchToken;
+  let out = local.slice();
+  try {
+    const r = await fetch('https://photon.komoot.io/api/?limit=6&lang=en&lat=29.575&lon=31.287&q=' + encodeURIComponent(q), { cache:'no-store' });
+    const j = await r.json();
+    (j.features || []).forEach(f => {
+      const pr = f.properties || {};
+      const name = pr.name || pr.street || pr.city;
+      if (!name) return;
+      const sub = [pr.street, pr.district, pr.city, pr.county, pr.state].filter(Boolean).filter((v,i,arr)=>arr.indexOf(v)===i).join(' · ');
+      const lat = f.geometry.coordinates[1], lng = f.geometry.coordinates[0];
+      if (!out.some(p => Math.abs((p.lat||0)-lat) < 0.0004 && Math.abs((p.lng||0)-lng) < 0.0004)) {
+        out.push({ n:name, a:sub || 'نتيجة من الخريطة', lat, lng, k:'geo' });
+      }
+    });
+  } catch(e){ /* لو النت قطع نكمل بالنتايج المحلية */ }
+  if (token === S.searchToken) renderResults(out.length ? out : local);
+}
+function renderResults(list){
+  const box = $('results');
+  box.innerHTML = list.map((p, i) => rowHtml(p.k === 'gps' ? '◎' : p.k === 'loading' ? '⋯' : '◉', p.n, p.a || '', '')).join('');
+  [...box.children].forEach((el, i) => {
+    el.onclick = () => choosePlace(list[i]);
+  });
+}
+function choosePlace(p){
+  if (!p || p.k === 'loading') return;
+  if (p.k === 'gps') { useMyLocation(true); return; }
+  if (S.picking === 'from') { setMe(p, true); toast('نقطة الانطلاق: ' + p.n); }
+  else { setDest(p); recent = [p, ...recent.filter(r => r.n !== p.n)].slice(0,6); store.set('recent', recent); }
+  if (S.from && S.to) { showView('options'); drawRoute(); }
+  else { showView('home'); }
+}
+
+/* ---------- الموقع الحالي ---------- */
+function useMyLocation(thenOptions){
+  if (!navigator.geolocation) { toast('جهازك مش بيدعم تحديد الموقع'); return; }
+  toast('بنجيب موقعك…');
+  navigator.geolocation.getCurrentPosition(async pos => {
+    const p = { n:'موقعي الحالي', a:'موقعك من الـ GPS', lat:pos.coords.latitude, lng:pos.coords.longitude, k:'gps' };
+    try {
+      const r = await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=ar&lat=' + p.lat + '&lon=' + p.lng, { headers:{ 'Accept':'application/json' } });
+      const j = await r.json();
+      if (j && j.display_name) { p.a = j.display_name.split(',').slice(0,3).join('، '); p.n = j.name || j.display_name.split(',')[0] || 'موقعي الحالي'; }
+    } catch(e){}
+    setMe(p, true);
+    if (thenOptions && S.to) { showView('options'); drawRoute(); } else { showView('home'); }
+  }, () => {
+    toast('مقدرناش نجيب موقعك. اختار مكان الانطلاق من القايمة.');
+    openSearch('from');
+  }, { enableHighAccuracy:true, timeout:10000, maximumAge:60000 });
+}
+
+/* ---------- شاشة الخيارات ---------- */
+function updateOptionsView(){
+  if (S.from) $('optFrom').textContent = S.from.n;
+  if (S.to) $('optTo').textContent = S.to.n;
+  $('optDist').textContent = S.km ? S.km.toFixed(1) + ' كم' : '—';
+  $('optTime').textContent = S.mins ? minsText(S.mins) : '—';
+  renderRideOptions();
+}
+function renderRideOptions(){
+  const box = $('rideOptions');
+  box.innerHTML = VEHICLES.map(v => {
+    const price = priceFor(v, S.km);
+    return '<button class="opt ' + (S.vehicle === v.id ? 'active' : '') + '" data-v="' + v.id + '">' +
+      '<div class="veh">' + v.icon + '</div>' +
+      '<div class="info"><b>' + v.name + '</b><small>' + v.desc + ' · ' + v.eta + '</small></div>' +
+      '<div class="price"><b>' + fmtJ(price) + '</b><small>تقديري</small></div>' +
+      '</button>';
+  }).join('');
+  [...box.children].forEach(el => { el.onclick = () => { S.vehicle = el.dataset.v; renderRideOptions(); }; });
+  const v = VEHICLES.find(x => x.id === S.vehicle) || VEHICLES[1];
+  $('requestLabel').textContent = 'اطلب ' + v.name + ' · ' + fmtJ(priceFor(v, S.km));
+}
+
+/* ---------- إرسال الطلب ---------- */
+function orderNumber(){
+  const d = new Date();
+  const p = n => String(n).padStart(2,'0');
+  return 'WS' + p(d.getDate()) + p(d.getHours()) + p(d.getMinutes()) + String(Math.floor(Math.random()*90+10));
+}
+function requestRide(){
+  if (!S.to) { toast('اختار وجهتك الأول'); openSearch('to'); return; }
+  if (!user.name || !user.phone) { openAccount(true); return; }
+  const v = VEHICLES.find(x => x.id === S.vehicle) || VEHICLES[1];
+  const price = priceFor(v, S.km);
+  S.order = {
+    no: orderNumber(), at: Date.now(),
+    from: S.from ? S.from.n : '—', fromLat: S.from ? S.from.lat : null, fromLng: S.from ? S.from.lng : null,
+    to: S.to.n, toLat: S.to.lat, toLng: S.to.lng,
+    vehicle: v.name, price, km: +S.km.toFixed(2), mins: Math.round(S.mins),
+    name: user.name, phone: user.phone, fixed: !!S.fixedPrice
+  };
+  showView('searching');
+  $('searchTitle').textContent = 'بنبعت طلبك للمكتب…';
+  $('searchSub').textContent = 'ثواني ونجهزلك أقرب كابتن في منطقتك';
+  setTimeout(() => {
+    const o = S.order;
+    trips = [o, ...trips].slice(0,50); store.set('trips', trips);
+    $('orderNo').textContent = o.no;
+    $('sentPrice').textContent = fmtJ(o.price);
+    $('sentEta').textContent = v.eta;
+    const msg =
+      'طلب مشوار جديد — وصّلني\n' +
+      'رقم الطلب: ' + o.no + '\n' +
+      'من: ' + o.from + '\n' +
+      'إلى: ' + o.to + '\n' +
+      'المركبة: ' + o.vehicle + '\n' +
+      'المسافة: ' + o.km + ' كم (' + o.mins + ' دقيقة)\n' +
+      'السعر التقديري: ' + o.price + ' ج\n' +
+      'الاسم: ' + o.name + '\n' +
+      'الموبايل: ' + o.phone;
+    $('waBtn').href = 'https://wa.me/' + CFG.officePhone + '?text=' + encodeURIComponent(msg);
+    $('callBtn').href = 'tel:' + CFG.officePhoneLocal;
+    showView('sent');
+  }, 2200);
+}
+function cancelRequest(){
+  S.order = null;
+  toast('تم إلغاء الطلب');
+  showView(S.to ? 'options' : 'home');
+}
+
+/* ---------- مشاويري ---------- */
+function openTrips(){ showView('trips'); renderTrips(); }
+function renderTrips(){
+  const box = $('tripsList');
+  if (!trips.length) {
+    box.innerHTML = '<div style="font-size:12.5px;color:var(--muted);padding:14px 4px;text-align:center">لسه معملتش أي مشوار. اطلب أول مشوار من الرئيسية.</div>';
+    return;
+  }
+  box.innerHTML = trips.map(t => {
+    const d = new Date(t.at);
+    const when = d.toLocaleDateString('ar-EG', { day:'numeric', month:'short' }) + ' · ' + d.toLocaleTimeString('ar-EG', { hour:'2-digit', minute:'2-digit' });
+    return '<div class="row" style="background:var(--bg);margin-bottom:6px;border-radius:14px">' +
+      '<div class="ic" style="background:#fff">🧭</div>' +
+      '<div class="tx"><b>' + t.to + '</b><small>' + when + ' · ' + t.vehicle + ' · ' + t.no + '</small></div>' +
+      '<div class="meta" style="color:var(--ink)">' + fmtJ(t.price) + '</div></div>';
+  }).join('');
+}
+
+/* ---------- المودالات ---------- */
+function openModal(id){ $('scrim').classList.add('on'); $(id).classList.add('on'); }
+function closeModals(){ $('scrim').classList.remove('on'); document.querySelectorAll('.modal').forEach(m => m.classList.remove('on')); }
+function openCaptain(){ $('capName').value = user.name || ''; $('capPhone').value = user.phone || ''; openModal('mCaptain'); }
+function openDelivery(){ openModal('mDelivery'); }
+function openSafety(){ openModal('mSafety'); }
+function openAccount(force){
+  $('acName').value = user.name || ''; $('acPhone').value = user.phone || '';
+  openModal('mAccount');
+}
+function saveAccount(){
+  const n = $('acName').value.trim(), p = $('acPhone').value.trim();
+  if (n.length < 3) { toast('اكتب اسمك بالكامل'); return; }
+  if (!/^01[0-9]{9}$/.test(p)) { toast('رقم الموبايل لازم يبدأ بـ 01 ويكون 11 رقم'); return; }
+  user = { name:n, phone:p }; store.set('user', user);
+  $('acctDot').style.background = 'var(--brand)';
+  closeModals(); toast('تم حفظ بياناتك يا ' + n.split(' ')[0]);
+  renderHome();
+}
+function openIntercity(){
+  const box = $('intercityList');
+  box.innerHTML = INTERCITY.map(r => '<div class="row" data-n="' + r.n + '" style="background:var(--bg);border-radius:14px;margin-bottom:6px">' +
+    '<div class="ic" style="background:#fff">🚙</div>' +
+    '<div class="tx"><b>' + r.n + '</b><small>' + r.note + '</small></div>' +
+    '<div class="meta" style="color:var(--ink)">' + r.price + ' ج</div></div>').join('');
+  [...box.children].forEach((el, i) => {
+    el.onclick = () => {
+      const r = INTERCITY[i];
+      const p = PLACES.find(x => x.n === r.n);
+      closeModals();
+      if (!p) return;
+      setDest(p); S.fixedPrice = r.price; S.vehicle = 'car';
+      showView('options'); drawRoute();
+      setTimeout(() => { S.fixedPrice = r.price; updateOptionsView(); }, 900);
+    };
+  });
+  openModal('mIntercity');
+}
+function submitCaptain(){
+  const n = $('capName').value.trim(), p = $('capPhone').value.trim(), v = $('capVehicle').value, a = $('capArea').value.trim();
+  if (n.length < 3) { toast('اكتب اسمك'); return; }
+  if (!/^01[0-9]{9}$/.test(p)) { toast('رقم الموبايل لازم يبدأ بـ 01 ويكون 11 رقم'); return; }
+  if (!a) { toast('اكتب منطقتك أو قريتك'); return; }
+  const msg = 'طلب انضمام كابتن — وصّلني\nالاسم: ' + n + '\nالموبايل: ' + p + '\nالمركبة: ' + v + '\nالمنطقة: ' + a;
+  window.open('https://wa.me/' + CFG.officePhone + '?text=' + encodeURIComponent(msg), '_blank');
+  closeModals(); toast('طلبك اتفتح على واتساب — ابعته ونتواصل معاك');
+}
+function submitDelivery(){
+  const shop = $('dlShop').value.trim(), addr = $('dlAddr').value.trim(), note = $('dlNote').value.trim();
+  if (!shop || !addr) { toast('اكتب المكان والعنوان'); return; }
+  const msg = 'طلب توصيل — وصّلني\nمن: ' + shop + '\nإلى: ' + addr + '\nالتفاصيل: ' + (note || '—') +
+    '\nالاسم: ' + (user.name || '—') + '\nالموبايل: ' + (user.phone || '—');
+  window.open('https://wa.me/' + CFG.officePhone + '?text=' + encodeURIComponent(msg), '_blank');
+  closeModals(); toast('الطلب اتفتح على واتساب — ابعته للمكتب');
+}
+
+/* ---------- بدء التشغيل ---------- */
+(function init(){
+  if (user.name) $('acctDot').style.background = 'var(--brand)';
+  setMe(PLACES[0], false);          // نقطة انطلاق افتراضية: سوق الصف الحضاري
+  renderHome();
+  showView('home');
+  window.addEventListener('online', () => toast('النت رجع تاني'));
+  window.addEventListener('offline', () => toast('النت قطع — الخريطة ممكن متحدثش'));
+  // لو دخل بموقع مباشر على مكان
+  const hash = decodeURIComponent(location.hash.replace('#',''));
+  if (hash) { const p = PLACES.find(x => x.n === hash); if (p) { setDest(p); showView('options'); drawRoute(); } }
+})();
+</script>
+</body>
+</html>
