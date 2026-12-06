@@ -5,12 +5,47 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0A1410">
 <title>وصّلني — مشاوير مركز الصف</title>
-<meta name="description" content="وصّلني: اطلب توك توك أو موتوسيكل أو عربية ملاكي في مركز الصف والقرى، على خريطة حقيقية بأسعار واضحة.">
+<meta name="description" content="وصّلني: اطلب توك توك أو موتوسيكل أو عربية ملاكي في مركز الصف والقرى بالجيزة، على خريطة حقيقية بأسعار واضحة ومسافة فعلية. توصيل طلبات ورحلات لحلوان والمعادي.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="keywords" content="مشاوير الصف, توك توك الصف, وصّلني, توصيل طلبات الصف, سيارات أجرة الصف, مركز الصف, الجيزة">
+<link rel="canonical" href="https://elpop-eg-store.github.io/wasalni-elsaff/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="وصّلني">
+<meta property="og:locale" content="ar_EG">
+<meta property="og:title" content="وصّلني — مشاوير وتوصيل في مركز الصف">
+<meta property="og:description" content="اطلب توك توك أو موتوسيكل أو ملاكي في مركز الصف والقرى. خريطة حقيقية، مسافة وسعر على الطرق الفعلية، والطلب يوصل للمكتب على واتساب.">
+<meta property="og:url" content="https://elpop-eg-store.github.io/wasalni-elsaff/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="وصّلني — مشاوير وتوصيل في مركز الصف">
+<meta name="twitter:description" content="خريطة حقيقية وأسعار واضحة لمشاوير مركز الصف والقرى.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2300B871'/%3E%3Cpath d='M20 22h10v14a6 6 0 0 0 6 6h8' stroke='%230A1410' stroke-width='6' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='22' cy='22' r='4' fill='%230A1410'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TaxiService",
+  "name": "وصّلني",
+  "alternateName": "Wasalni El-Saff",
+  "description": "خدمة مشاوير وتوصيل في مركز الصف والقرى بالجيزة: توك توك، موتوسيكل، وعربيات ملاكي.",
+  "url": "https://elpop-eg-store.github.io/wasalni-elsaff/",
+  "telephone": "+201111465578",
+  "areaServed": [
+    {"@type":"AdministrativeArea","name":"مركز الصف، الجيزة"},
+    {"@type":"City","name":"الصف"},
+    {"@type":"City","name":"حلوان"},
+    {"@type":"City","name":"المعادي"}
+  ],
+  "address": {"@type":"PostalAddress","addressLocality":"الصف","addressRegion":"الجيزة","addressCountry":"EG"},
+  "geo": {"@type":"GeoCoordinates","latitude":29.5753,"longitude":31.2867},
+  "openingHours": "Mo-Su 06:00-24:00",
+  "priceRange": "10-110 EGP",
+  "currenciesAccepted": "EGP",
+  "paymentAccepted": "Cash"
+}
+</script>
 <style>
 :root{
   --ink:#0A1410; --brand:#00B871; --brand-d:#009a5f; --brand-soft:#E6F8F0;
@@ -65,7 +100,7 @@ button{border:0; background:none; cursor:pointer}
   width:30px;height:30px;border-radius:9px;background:var(--ink);display:grid;place-items:center;flex:none;
 }
 .brand .mark svg{width:18px;height:18px}
-.brand b{font-size:15px; font-weight:800; white-space:nowrap}
+.brandname{font-size:15px; font-weight:800; white-space:nowrap; margin:0}
 .brand small{display:block; font-size:9px; color:var(--muted); font-weight:600; margin-top:-3px}
 .spacer{flex:1}
 .round-btn{
@@ -255,7 +290,7 @@ label.lbl{display:block;font-size:11.5px;font-weight:800;color:var(--muted);marg
     <div class="mark">
       <svg viewBox="0 0 64 64" fill="none"><path d="M18 20h11v15a7 7 0 0 0 7 7h10" stroke="#00B871" stroke-width="7" stroke-linecap="round"/><circle cx="20" cy="20" r="4.5" fill="#00B871"/><circle cx="48" cy="42" r="4.5" fill="#00B871"/></svg>
     </div>
-    <b>وصّلني</b>
+    <h1 class="brandname">وصّلني</h1>
   </div>
   <div class="spacer"></div>
   <button class="round-btn" onclick="openAccount()" aria-label="حسابي">
@@ -272,7 +307,7 @@ label.lbl{display:block;font-size:11.5px;font-weight:800;color:var(--muted);marg
     <!-- view: home -->
     <section id="view-home">
       <h2 class="t" id="greet">رايح فين النهاردة؟</h2>
-      <p class="s">توك توك، موتوسيكل، أو عربية ملاكي — من أي مكان في الصف لأي قرية.</p>
+      <p class="s">توك توك، موتوسيكل، أو عربية ملاكي — من أي مكان في الصف لأي قرية. اختار مكانك ووجهتك، وشوف المسافة والسعر على الخريطة قبل ما تطلب.</p>
       <div class="route-box" style="padding:11px 14px;margin-bottom:12px">
         <div class="route-item from" style="align-items:center;margin:0">
           <span class="bullet"></span>
