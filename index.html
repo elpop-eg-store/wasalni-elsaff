@@ -110,7 +110,7 @@ label.lbl{display:block;font-size:11.5px;font-weight:800;color:var(--muted);marg
 .list{display:flex; flex-direction:column; gap:2px; margin-top:6px}
 .row{
   display:flex; align-items:center; gap:12px; padding:12px 8px; border-radius:14px; text-align:right;
-  transition:background .15s;
+  transition:background .15s; width:100%; background:none; border:0; cursor:pointer;
 }
 .row:active{background:var(--bg)}
 .row .ic{
@@ -669,10 +669,10 @@ function goTo(place){
 }
 
 function rowHtml(ic, title, sub, meta){
-  return '<div class="row" data-n="' + title.replace(/"/g,'') + '">' +
+  return '<button class="row" type="button" data-n="' + title.replace(/"/g,'') + '">' +
     '<div class="ic">' + ic + '</div>' +
     '<div class="tx"><b>' + title + '</b><small>' + sub + '</small></div>' +
-    (meta ? '<div class="meta">' + meta + '</div>' : '') + '</div>';
+    (meta ? '<div class="meta">' + meta + '</div>' : '') + '</button>';
 }
 
 /* ---------- البحث ---------- */
@@ -709,6 +709,7 @@ async function remoteSearch(q, local){
       if (!name) return;
       const sub = [pr.street, pr.district, pr.city, pr.county, pr.state].filter(Boolean).filter((v,i,arr)=>arr.indexOf(v)===i).join(' · ');
       const lat = f.geometry.coordinates[1], lng = f.geometry.coordinates[0];
+      if (haversine({lat:CFG.center[0], lng:CFG.center[1]}, {lat:lat, lng:lng}) > 60) return;
       if (!out.some(p => Math.abs((p.lat||0)-lat) < 0.0004 && Math.abs((p.lng||0)-lng) < 0.0004)) {
         out.push({ n:name, a:sub || 'نتيجة من الخريطة', lat, lng, k:'geo' });
       }
@@ -863,10 +864,10 @@ function saveAccount(){
 }
 function openIntercity(){
   const box = $('intercityList');
-  box.innerHTML = INTERCITY.map(r => '<div class="row" data-n="' + r.n + '" style="background:var(--bg);border-radius:14px;margin-bottom:6px">' +
+  box.innerHTML = INTERCITY.map(r => '<button class="row" type="button" data-n="' + r.n + '" style="background:var(--bg);border-radius:14px;margin-bottom:6px">' +
     '<div class="ic" style="background:#fff">🚙</div>' +
     '<div class="tx"><b>' + r.n + '</b><small>' + r.note + '</small></div>' +
-    '<div class="meta" style="color:var(--ink)">' + r.price + ' ج</div></div>').join('');
+    '<div class="meta" style="color:var(--ink)">' + r.price + ' ج</div></button>').join('');
   [...box.children].forEach((el, i) => {
     el.onclick = () => {
       const r = INTERCITY[i];
