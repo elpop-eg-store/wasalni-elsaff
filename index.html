@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0A1410">
+<meta name="app-version" content="2026.12.06-2">
 <title>وصّلني — مشاوير مركز الصف</title>
 <meta name="description" content="وصّلني: اطلب توك توك أو موتوسيكل أو عربية ملاكي في مركز الصف والقرى بالجيزة، على خريطة حقيقية بأسعار واضحة ومسافة فعلية. توصيل طلبات ورحلات لحلوان والمعادي.">
 <meta name="robots" content="index, follow, max-image-preview:large">
@@ -378,30 +379,29 @@ label.lbl{display:block;font-size:11.5px;font-weight:800;color:var(--muted);marg
       <p class="s" style="text-align:center;margin:10px 0 0">السعر تقديري حسب المسافة الحقيقية على الخريطة</p>
     </section>
 
-    <!-- view: searching -->
-    <section id="view-searching" class="hidden" style="text-align:center">
-      <div class="radar"><span></span><span></span><span></span><div class="core">📡</div></div>
-      <h2 class="t" id="searchTitle">بنبعت طلبك للمكتب…</h2>
-      <p class="s" id="searchSub">ثواني ونجهزلك أقرب كابتن في منطقتك</p>
-      <button class="btn ghost" onclick="cancelRequest()">إلغاء الطلب</button>
-    </section>
-
-    <!-- view: request sent -->
-    <section id="view-sent" class="hidden">
-      <h2 class="t" id="sentTitle">طلبك وصل للمكتب ✅</h2>
-      <p class="s" id="sentSub">رقم الطلب <b id="orderNo">—</b> — المكتب هيكلمك على واتساب لتأكيد الكابتن والسعر.</p>
-      <div class="stats">
-        <div class="stat"><b id="sentPrice">—</b><small>السعر التقديري</small></div>
-        <div class="stat"><b id="sentEta">—</b><small>وقت الوصول</small></div>
+    <!-- view: handoff — الطلب جاهز بس لسه مابعتش للمكتب -->
+    <section id="view-handoff" class="hidden">
+      <div style="display:flex;align-items:flex-start;gap:9px;background:#FFF6E5;border:1.5px solid #F3D9A4;border-radius:16px;padding:11px 13px;margin-bottom:14px">
+        <span style="font-size:18px;line-height:1.2">⚠️</span>
+        <div style="font-size:12px;font-weight:700;line-height:1.7">مفيش حاجة اتبعتت للمكتب لحد دلوقتي. طلبك محفوظ عندك كمسودة.</div>
       </div>
+      <h2 class="t">طلبك جاهز — ابعتة للمكتب</h2>
+      <p class="s">اضغط الزرار اللي تحت، هيفتح واتساب برسالة فيها كل تفاصيل المشوار. اضغط <b>إرسال</b> جوه واتساب.</p>
+      <div class="stats">
+        <div class="stat"><b id="handoffNo">—</b><small>رقم الطلب</small></div>
+        <div class="stat"><b id="handoffPrice">—</b><small>سعر تقديري</small></div>
+      </div>
+      <p class="s" style="margin-top:-8px">السعر والكابتن بيتأكدوا من المكتب. مفيش كابتن متعيّن ولا وقت وصول قبل ما المكتب يرد عليك.</p>
       <a class="btn green" id="waBtn" href="#" target="_blank" rel="noopener" style="text-decoration:none;margin-bottom:8px">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-3.2-6.4"/><path d="M4 20l1.6-4"/></svg>
-        ابعته على واتساب المكتب
+        افتح واتساب وابعت الطلب
       </a>
+      <button class="btn ghost" id="markSentBtn" onclick="markOrderSent()" style="margin-bottom:8px">بعتها فعلًا؟ علّمها كمُرسَلة</button>
       <div style="display:flex;gap:8px">
+        <button class="btn ghost sm" onclick="copyOrderDetails()">نسخ التفاصيل</button>
         <a class="btn ghost sm" id="callBtn" href="tel:01111465578" style="text-decoration:none">اتصال بالمكتب</a>
-        <button class="btn ghost sm" onclick="backTo('home')">رجوع للرئيسية</button>
       </div>
+      <button class="btn ghost sm" onclick="backTo('home')" style="margin-top:8px">رجوع للرئيسية</button>
     </section>
 
     <!-- view: trips -->
@@ -651,12 +651,12 @@ async function drawRoute(){
 }
 
 /* ---------- الشاشات ---------- */
-const VIEWS = ['home','search','options','searching','sent','trips'];
+const VIEWS = ['home','search','options','handoff','trips'];
 function showView(name){
   VIEWS.forEach(v => $('view-'+v).classList.toggle('hidden', v !== name));
-  const hideNav = ['options','searching','sent'].includes(name);
+  const hideNav = ['options','handoff'].includes(name);
   $('navBar').classList.toggle('collapsed', hideNav);
-  $('sheet').style.maxHeight = (name === 'options') ? '66dvh' : (name === 'searching' || name === 'sent') ? '58dvh' : '86dvh';
+  $('sheet').style.maxHeight = (name === 'options') ? '66dvh' : (name === 'handoff') ? '74dvh' : '86dvh';
   if (name === 'search') setTimeout(()=>$('q').focus(), 120);
   if (name === 'home') {
     $('sheet').style.maxHeight = '86dvh';
@@ -813,11 +813,22 @@ function renderRideOptions(){
   $('requestLabel').textContent = 'اطلب ' + v.name + ' · ' + fmtJ(priceFor(v, S.km));
 }
 
-/* ---------- إرسال الطلب ---------- */
+/* ---------- تجهيز الطلب وتسليمه للمكتب ---------- */
 function orderNumber(){
   const d = new Date();
   const p = n => String(n).padStart(2,'0');
   return 'WS' + p(d.getDate()) + p(d.getHours()) + p(d.getMinutes()) + String(Math.floor(Math.random()*90+10));
+}
+function buildOrderMessage(o){
+  return 'طلب مشوار جديد — وصّلني\n' +
+    'رقم الطلب: ' + o.no + '\n' +
+    'من: ' + o.from + '\n' +
+    'إلى: ' + o.to + '\n' +
+    'المركبة: ' + o.vehicle + '\n' +
+    'المسافة: ' + o.km + ' كم\n' +
+    'السعر التقديري: ' + o.price + ' ج\n' +
+    'الاسم: ' + o.name + '\n' +
+    'الموبايل: ' + o.phone;
 }
 function requestRide(){
   if (!S.to) { toast('اختار وجهتك الأول'); openSearch('to'); return; }
@@ -825,41 +836,42 @@ function requestRide(){
   if (!user.name || !user.phone) { openAccount(true); return; }
   const v = VEHICLES.find(x => x.id === S.vehicle) || VEHICLES[1];
   const price = priceFor(v, S.km);
-  S.order = {
-    no: orderNumber(), at: Date.now(),
+  const o = {
+    no: orderNumber(), at: Date.now(), status: 'draft',
     from: S.from ? S.from.n : '—', fromLat: S.from ? S.from.lat : null, fromLng: S.from ? S.from.lng : null,
     to: S.to.n, toLat: S.to.lat, toLng: S.to.lng,
     vehicle: v.name, price, km: +S.km.toFixed(2), mins: Math.round(S.mins),
     name: user.name, phone: user.phone, fixed: !!S.fixedPrice
   };
-  showView('searching');
-  $('searchTitle').textContent = 'بنبعت طلبك للمكتب…';
-  $('searchSub').textContent = 'ثواني ونجهزلك أقرب كابتن في منطقتك';
-  setTimeout(() => {
-    const o = S.order;
-    trips = [o, ...trips].slice(0,50); store.set('trips', trips);
-    $('orderNo').textContent = o.no;
-    $('sentPrice').textContent = fmtJ(o.price);
-    $('sentEta').textContent = v.eta;
-    const msg =
-      'طلب مشوار جديد — وصّلني\n' +
-      'رقم الطلب: ' + o.no + '\n' +
-      'من: ' + o.from + '\n' +
-      'إلى: ' + o.to + '\n' +
-      'المركبة: ' + o.vehicle + '\n' +
-      'المسافة: ' + o.km + ' كم (' + o.mins + ' دقيقة)\n' +
-      'السعر التقديري: ' + o.price + ' ج\n' +
-      'الاسم: ' + o.name + '\n' +
-      'الموبايل: ' + o.phone;
-    $('waBtn').href = 'https://wa.me/' + CFG.officePhone + '?text=' + encodeURIComponent(msg);
-    $('callBtn').href = 'tel:' + CFG.officePhoneLocal;
-    showView('sent');
-  }, 2200);
+  trips = [o, ...trips].slice(0,50); store.set('trips', trips);
+  openHandoff(o);
 }
-function cancelRequest(){
-  S.order = null;
-  toast('تم إلغاء الطلب');
-  showView(S.to ? 'options' : 'home');
+function openHandoff(o){
+  S.order = o;
+  $('handoffNo').textContent = o.no;
+  $('handoffPrice').textContent = fmtJ(o.price);
+  $('waBtn').href = 'https://wa.me/' + CFG.officePhone + '?text=' + encodeURIComponent(buildOrderMessage(o));
+  $('callBtn').href = 'tel:' + CFG.officePhoneLocal;
+  $('markSentBtn').style.display = (o.status === 'sent') ? 'none' : '';
+  showView('handoff');
+}
+function markOrderSent(){
+  if (!S.order) return;
+  const no = S.order.no;
+  S.order.status = 'sent';
+  trips = trips.map(t => t.no === no ? Object.assign({}, t, { status:'sent' }) : t);
+  store.set('trips', trips);
+  $('markSentBtn').style.display = 'none';
+  toast('تم تعليم الطلب كمُرسَل');
+}
+function copyOrderDetails(){
+  if (!S.order) return;
+  const txt = buildOrderMessage(S.order);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(() => toast('تم نسخ تفاصيل الطلب'), () => toast('مقدرناش ننسخ، جرب تختار النص يدوي'));
+  } else {
+    toast('النسخ مش مدعوم على المتصفح ده');
+  }
 }
 
 /* ---------- مشاويري ---------- */
@@ -873,11 +885,22 @@ function renderTrips(){
   box.innerHTML = trips.map(t => {
     const d = new Date(t.at);
     const when = d.toLocaleDateString('ar-EG', { day:'numeric', month:'short' }) + ' · ' + d.toLocaleTimeString('ar-EG', { hour:'2-digit', minute:'2-digit' });
-    return '<div class="row" style="background:var(--bg);margin-bottom:6px;border-radius:14px">' +
+    const sent = t.status === 'sent';
+    const state = sent ? 'علّمتها إنها اتبعتت — المكتب بيأكد' : 'مسودة — لسه مابعتتش للمكتب';
+    const stateColor = sent ? 'var(--brand-d)' : '#B26B00';
+    return '<div class="row" data-no="' + t.no + '" style="background:var(--bg);margin-bottom:6px;border-radius:14px;align-items:flex-start">' +
       '<div class="ic" style="background:#fff">🧭</div>' +
-      '<div class="tx"><b>' + t.to + '</b><small>' + when + ' · ' + t.vehicle + ' · ' + t.no + '</small></div>' +
+      '<div class="tx"><b>' + t.to + '</b><small>' + when + ' · ' + t.vehicle + ' · ' + t.no + '</small>' +
+      '<small style="color:' + stateColor + ';font-weight:800">' + state + '</small></div>' +
       '<div class="meta" style="color:var(--ink)">' + fmtJ(t.price) + '</div></div>';
   }).join('');
+  [...box.children].forEach(el => {
+    const t = trips.find(x => x.no === el.dataset.no);
+    if (t && t.status !== 'sent') {
+      el.style.cursor = 'pointer';
+      el.onclick = () => openHandoff(t);
+    }
+  });
 }
 
 /* ---------- المودالات ---------- */
